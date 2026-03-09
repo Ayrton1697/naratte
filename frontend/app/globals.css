@@ -1,0 +1,81 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: 255 255 255;
+  --bg-soft: 250 250 250;
+  --surface: 255 255 255;
+  --surface-elevated: 247 247 247;
+  --border: 0 0 0;
+  --text: 18 18 18;
+  --text-muted: 106 106 106;
+  --accent: 18 18 18;
+}
+
+.dark {
+  --bg: 255 255 255;
+  --bg-soft: 250 250 250;
+  --surface: 255 255 255;
+  --surface-elevated: 247 247 247;
+  --border: 0 0 0;
+  --text: 18 18 18;
+  --text-muted: 106 106 106;
+  --accent: 18 18 18;
+}
+
+body {
+  color: rgb(var(--text));
+  background:
+    radial-gradient(circle at top, rgba(0, 0, 0, 0.04) 0%, transparent 35%),
+    linear-gradient(to bottom, rgb(var(--bg-soft)), rgb(var(--bg)));
+  font-feature-settings: "ss01" on, "cv01" on;
+  letter-spacing: -0.01em;
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+}
+
+@layer components {
+  .app-shell {
+    @apply min-h-screen bg-transparent text-zinc-900;
+  }
+
+  .app-nav {
+    @apply border-b border-black/10 bg-white/80 backdrop-blur-xl;
+  }
+
+  .app-container {
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+
+  .app-card {
+    @apply rounded-2xl border border-black/10 bg-white p-6 shadow-[0_12px_40px_rgba(0,0,0,0.08)] backdrop-blur-md;
+  }
+
+  .app-input {
+    @apply w-full rounded-xl border border-black/15 bg-white px-4 py-3 text-zinc-900 placeholder:text-zinc-400 focus:border-black/40 focus:outline-none;
+  }
+
+  .app-button-primary {
+    @apply inline-flex items-center justify-center rounded-xl bg-black px-5 py-3 font-medium text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .app-button-secondary {
+    @apply inline-flex items-center justify-center rounded-xl border border-black/15 bg-white px-5 py-3 font-medium text-zinc-900 transition hover:border-black/30 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .app-pill {
+    @apply rounded-full border border-white/20 bg-white/[0.04] px-3 py-1 text-xs uppercase tracking-[0.18em] text-zinc-300;
+  }
+}
+
+/* Japanese text styling */
+.japanese-text {
+  font-family: var(--font-japanese), 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Yu Gothic', 'Meiryo', sans-serif;
+  line-height: 2;
+  letter-spacing: 0.03em;
+}
