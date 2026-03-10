@@ -22,10 +22,14 @@ interface Token {
 export interface WordAnalysis {
   word: string;
   reading: string;
+  romaji?: string;
   meaning: string;
   partOfSpeech: string;
   isParticle: boolean;
   particleExplanation?: string;
+  baseForm?: string;
+  conjugatedForm?: string;
+  conjugatedType?: string;
   position: number;
   length: number;
 }
@@ -51,6 +55,87 @@ const PARTICLE_EXPLANATIONS: Record<string, string> = {
 let tokenizer: kuromoji.Tokenizer<kuromoji.IpadicFeatures> | null = null;
 let lastApiCallTime = 0;
 const API_CALL_DELAY = 200; // 200ms delay between API calls to avoid rate limiting
+
+const ROMAJI_MAP: Record<string, string> = {
+  あ: 'a', い: 'i', う: 'u', え: 'e', お: 'o',
+  か: 'ka', き: 'ki', く: 'ku', け: 'ke', こ: 'ko',
+  さ: 'sa', し: 'shi', す: 'su', せ: 'se', そ: 'so',
+  た: 'ta', ち: 'chi', つ: 'tsu', て: 'te', と: 'to',
+  な: 'na', に: 'ni', ぬ: 'nu', ね: 'ne', の: 'no',
+  は: 'ha', ひ: 'hi', ふ: 'fu', へ: 'he', ほ: 'ho',
+  ま: 'ma', み: 'mi', む: 'mu', め: 'me', も: 'mo',
+  や: 'ya', ゆ: 'yu', よ: 'yo',
+  ら: 'ra', り: 'ri', る: 'ru', れ: 're', ろ: 'ro',
+  わ: 'wa', を: 'o', ん: 'n',
+  が: 'ga', ぎ: 'gi', ぐ: 'gu', げ: 'ge', ご: 'go',
+  ざ: 'za', じ: 'ji', ず: 'zu', ぜ: 'ze', ぞ: 'zo',
+  だ: 'da', ぢ: 'ji', づ: 'zu', で: 'de', ど: 'do',
+  ば: 'ba', び: 'bi', ぶ: 'bu', べ: 'be', ぼ: 'bo',
+  ぱ: 'pa', ぴ: 'pi', ぷ: 'pu', ぺ: 'pe', ぽ: 'po',
+  ぁ: 'a', ぃ: 'i', ぅ: 'u', ぇ: 'e', ぉ: 'o',
+  ゃ: 'ya', ゅ: 'yu', ょ: 'yo',
+  ゔ: 'vu',
+  ー: '-',
+};
+
+const DIGRAPH_MAP: Record<string, string> = {
+  きゃ: 'kya', きゅ: 'kyu', きょ: 'kyo',
+  ぎゃ: 'gya', ぎゅ: 'gyu', ぎょ: 'gyo',
+  しゃ: 'sha', しゅ: 'shu', しょ: 'sho',
+  じゃ: 'ja', じゅ: 'ju', じょ: 'jo',
+  ちゃ: 'cha', ちゅ: 'chu', ちょ: 'cho',
+  にゃ: 'nya', にゅ: 'nyu', にょ: 'nyo',
+  ひゃ: 'hya', ひゅ: 'hyu', ひょ: 'hyo',
+  びゃ: 'bya', びゅ: 'byu', びょ: 'byo',
+  ぴゃ: 'pya', ぴゅ: 'pyu', ぴょ: 'pyo',
+  みゃ: 'mya', みゅ: 'myu', みょ: 'myo',
+  りゃ: 'rya', りゅ: 'ryu', りょ: 'ryo',
+};
+
+function toHiragana(text: string): string {
+  return Array.from(text).map((char) => {
+    const code = char.charCodeAt(0);
+    if (code >= 0x30A1 && code <= 0x30F6) {
+      return String.fromCharCode(code - 0x60);
+    }
+    return char;
+  }).join('');
+}
+
+function toRomaji(reading: string): string {
+  if (!reading) return '';
+  const hira = toHiragana(reading);
+  let result = '';
+
+  for (let i = 0; i < hira.length; i++) {
+    const char = hira[i];
+    const next = hira[i + 1] || '';
+    const pair = char + next;
+
+    if (char === 'っ') {
+      const nextPair = next + (hira[i + 2] || '');
+      const nextRomaji = DIGRAPH_MAP[nextPair] || ROMAJI_MAP[next] || '';
+      if (nextRomaji) result += nextRomaji[0];
+      continue;
+    }
+
+    if (pair in DIGRAPH_MAP) {
+      result += DIGRAPH_MAP[pair];
+      i += 1;
+      continue;
+    }
+
+    if (char === 'ー') {
+      const lastVowel = result.match(/[aeiou](?!.*[aeiou])/);
+      if (lastVowel) result += lastVowel[0];
+      continue;
+    }
+
+    result += ROMAJI_MAP[char] || char;
+  }
+
+  return result;
+}
 
 async function initializeTokenizer(): Promise<kuromoji.Tokenizer<kuromoji.IpadicFeatures>> {
   if (tokenizer) {
@@ -153,10 +238,19 @@ const BASIC_DICTIONARY: Record<string, string> = {
   '勉強': 'study',
 };
 
-async function fetchWordMeaning(word: string, reading?: string): Promise<string> {
+async function fetchWordMeaning(word: string, reading?: string, baseForm?: string): Promise<string> {
+  // Skip punctuation/symbols to avoid noisy API calls and rate limits.
+  if (/^[。、「」『』（）()\[\]！？!?…・,.]$/.test(word)) {
+    return word;
+  }
+
   // Check basic dictionary first
   if (BASIC_DICTIONARY[word]) {
     return BASIC_DICTIONARY[word];
+  }
+
+  if (baseForm && BASIC_DICTIONARY[baseForm]) {
+    return BASIC_DICTIONARY[baseForm];
   }
 
   // Try with reading if available
@@ -254,16 +348,20 @@ export async function analyzeJapaneseText(text: string): Promise<WordAnalysis[]>
         meaning = PARTICLE_EXPLANATIONS[word].split(' - ')[0];
       } else {
         // Fetch meaning from dictionary/API for non-particles
-        meaning = await fetchWordMeaning(word, reading);
+        meaning = await fetchWordMeaning(word, reading, token.basic_form);
       }
 
       analyses.push({
         word,
         reading,
+        romaji: toRomaji(reading),
         meaning,
         partOfSpeech: pos,
         isParticle: isParticleWord,
         particleExplanation: isParticleWord ? PARTICLE_EXPLANATIONS[word] : undefined,
+        baseForm: token.basic_form || undefined,
+        conjugatedForm: token.conjugated_form || undefined,
+        conjugatedType: token.conjugated_type || undefined,
         position: currentPosition,
         length: word.length,
       });

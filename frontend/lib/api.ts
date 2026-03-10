@@ -34,10 +34,14 @@ export interface AuthResponse {
 export interface WordAnalysis {
   word: string;
   reading: string;
+  romaji?: string;
   meaning: string;
   partOfSpeech: string;
   isParticle: boolean;
   particleExplanation?: string;
+  baseForm?: string;
+  conjugatedForm?: string;
+  conjugatedType?: string;
   position: number;
   length: number;
 }
@@ -86,6 +90,34 @@ export interface ProgressiveAnalysis {
   words: WordAnalysis[];
   phrases: PhraseGroup[];
   finalMeaning: string;
+}
+
+/** Structured breakdown from Ollama (tutor prompt: phrase, word breakdown, chunks, grammar) */
+export interface WordBreakdownItem {
+  word: string;
+  romaji: string;
+  meaning: string;
+}
+
+export interface PhrasalChunkItem {
+  chunk: string;
+  explanation: string;
+}
+
+export interface GrammarBlock {
+  particles: string;
+  tensesTerminations: string;
+}
+
+export interface OllamaPhraseBreakdown {
+  phrase: string;
+  romaji: string;
+  translation: string;
+  literalTranslation: string;
+  wordBreakdown: WordBreakdownItem[];
+  phrasalChunks: PhrasalChunkItem[];
+  grammar: GrammarBlock;
+  raw?: string;
 }
 
 export const authApi = {
@@ -140,8 +172,12 @@ export const progressApi = {
 };
 
 export const phrasesApi = {
-  getRandom: async (): Promise<AnalyzeResponse & { progressive: ProgressiveAnalysis }> => {
-    const response = await api.get<AnalyzeResponse & { progressive: ProgressiveAnalysis }>('/phrases/random');
+  getRandom: async (): Promise<
+    AnalyzeResponse & { progressive: ProgressiveAnalysis; ollamaBreakdown?: OllamaPhraseBreakdown }
+  > => {
+    const response = await api.get<
+      AnalyzeResponse & { progressive: ProgressiveAnalysis; ollamaBreakdown?: OllamaPhraseBreakdown }
+    >('/phrases/random', { timeout: 70_000 });
     return response.data;
   },
 };

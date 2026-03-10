@@ -3,8 +3,9 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
-import { phrasesApi, ProgressiveAnalysis } from '@/lib/api';
+import { phrasesApi, ProgressiveAnalysis, type OllamaPhraseBreakdown } from '@/lib/api';
 import ProgressivePhraseViewer from '@/components/ProgressiveExplanation/ProgressivePhraseViewer';
+import OllamaBreakdownView from '@/components/OllamaBreakdownView';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
 
@@ -12,6 +13,7 @@ export default function PhrasesPage() {
   const { user } = useAuth();
   const router = useRouter();
   const [analysis, setAnalysis] = useState<ProgressiveAnalysis | null>(null);
+  const [ollamaBreakdown, setOllamaBreakdown] = useState<OllamaPhraseBreakdown | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -24,17 +26,25 @@ export default function PhrasesPage() {
   }, [user, router]);
 
   const loadRandomPhrase = async () => {
+    console.log('[phrases] loadRandomPhrase start');
     setIsLoading(true);
     setError('');
     try {
       const result = await phrasesApi.getRandom();
-      if (result.progressive) {
-        setAnalysis(result.progressive);
+      console.log('[phrases] getRandom OK', { hasOllama: !!result.ollamaBreakdown, hasProgressive: !!result.progressive });
+      if (result.ollamaBreakdown) {
+        setOllamaBreakdown(result.ollamaBreakdown);
+        setAnalysis(null);
+      } else {
+        setOllamaBreakdown(null);
+        if (result.progressive) setAnalysis(result.progressive);
       }
     } catch (err: any) {
+      console.error('[phrases] getRandom error', err?.response?.data ?? err?.message ?? err);
       setError(err.response?.data?.error || 'Failed to load phrase');
     } finally {
       setIsLoading(false);
+      console.log('[phrases] loadRandomPhrase done');
     }
   };
 
@@ -107,6 +117,8 @@ export default function PhrasesPage() {
           <div className="text-center py-12">
             <div className="text-zinc-600">Loading phrase...</div>
           </div>
+        ) : ollamaBreakdown ? (
+          <OllamaBreakdownView breakdown={ollamaBreakdown} />
         ) : analysis ? (
           <ProgressivePhraseViewer analysis={analysis} />
         ) : (

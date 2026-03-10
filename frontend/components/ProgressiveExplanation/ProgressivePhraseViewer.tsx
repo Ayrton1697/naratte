@@ -151,8 +151,33 @@ export default function ProgressivePhraseViewer({ analysis }: ProgressivePhraseV
           </div>
         )}
 
-        <div className="leading-relaxed text-zinc-800">
-          {explanation.content}
+        <div className="leading-relaxed text-zinc-800 space-y-1">
+          {explanation.content.split('\n').map((line, idx) => {
+            const trimmed = line.trim();
+            if (!trimmed) {
+              return <div key={idx} className="h-2" />;
+            }
+
+            // Bullet-style lines starting with "- "
+            if (trimmed.startsWith('- ')) {
+              const withoutDash = trimmed.slice(2);
+              const [label, ...rest] = withoutDash.split(':');
+              const restText = rest.join(':');
+
+              return (
+                <div key={idx} className="pl-4 text-sm">
+                  <span className="font-semibold">{label.trim()}</span>
+                  {restText && <span>{`:${restText}`}</span>}
+                </div>
+              );
+            }
+
+            return (
+              <div key={idx} className="text-sm">
+                {line}
+              </div>
+            );
+          })}
         </div>
 
         {currentStep === totalSteps - 1 && (
@@ -233,7 +258,33 @@ export default function ProgressivePhraseViewer({ analysis }: ProgressivePhraseV
                   <span className="text-xs text-zinc-600">{phrase.grammarPattern}</span>
                 </div>
                 {isRevealed && (
-                  <div className="mt-1 text-xs text-zinc-600">{phrase.explanation}</div>
+                  <div className="mt-1 text-xs text-zinc-600 space-y-0.5">
+                    {phrase.explanation.split('\n').map((line, idx) => {
+                      const trimmed = line.trim();
+                      if (!trimmed) {
+                        return <div key={idx} className="h-1" />;
+                      }
+
+                      if (trimmed.startsWith('- ')) {
+                        const withoutDash = trimmed.slice(2);
+                        const [label, ...rest] = withoutDash.split(':');
+                        const restText = rest.join(':');
+
+                        return (
+                          <div key={idx} className="pl-3">
+                            <span className="font-semibold">{label.trim()}</span>
+                            {restText && <span>{`:${restText}`}</span>}
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <div key={idx}>
+                          {line}
+                        </div>
+                      );
+                    })}
+                  </div>
                 )}
               </div>
             );

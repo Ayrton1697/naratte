@@ -9,6 +9,11 @@ import db from './services/database';
 
 dotenv.config();
 
+// Prevent process exit on unhandled promise rejections (log instead)
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('[server] Unhandled rejection at', promise, 'reason:', reason);
+});
+
 const app = express();
 const PORT = process.env.PORT || 3001;
 

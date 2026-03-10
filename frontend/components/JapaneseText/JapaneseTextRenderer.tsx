@@ -120,6 +120,12 @@ export default function JapaneseTextRenderer({
                 </div>
               )}
 
+              {selectedWord.romaji && (
+                <div className="text-sm text-zinc-400">
+                  {selectedWord.romaji}
+                </div>
+              )}
+
               <div className="text-sm text-zinc-300">
                 <span className="text-zinc-500">Part of speech: </span>
                 {selectedWord.partOfSpeech}
